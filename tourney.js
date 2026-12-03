@@ -159,3 +159,35 @@
   };
   window.VBTourney = T;
 })();
+
+// 2026 AAA provincials: independent keys preserve DIG records.
+window.VBProvincials=(function buildProvincials(){
+  const pools={1:['Steinbach Christian','Westwood','Neelin','Garden Valley'],2:['Edward Schreyer','Springfield','Louis-Riel','Léo-Rémillard'],3:['Linden Christian','John Taylor','R.D. Parker','Springs Christian']};
+  const times=['10:00 AM','11:10 AM','12:20 PM','1:30 PM','2:40 PM','3:50 PM'];
+  const pairs=[[1,2],[0,2],[0,3],[1,2],[0,1],[2,3]];
+  const draws={1:[[1,3],[0,2],[0,3],[1,2],[0,1],[2,3]],2:[[0,2],[1,3],[1,2],[0,3],[0,1],[2,3]],3:[[0,2],[1,3],[0,3],[1,2],[2,3],[0,1]]};
+  const games=pool=>draws[pool].map(([a,b],i)=>({key:`prov26:${pool}:${i}`,pool,a,b,time:times[i]}));
+  const valid=(s,i)=>Array.isArray(s)&&s.length===2&&s.every(n=>Number.isInteger(n)&&n>=0)&&Math.max(...s)>=(i===2?15:25)&&Math.abs(s[0]-s[1])>=2&&Math.min(...s)===Math.max(...s)-2||Array.isArray(s)&&s.length===2&&s.every(n=>Number.isInteger(n)&&n>=0)&&Math.max(...s)===(i===2?15:25)&&Math.abs(s[0]-s[1])>=2;
+  function result(r){
+    const sets=[];let a=0,b=0;
+    for(let i=0;i<3;i++){const s=r?.sets?.[i];if(a===2||b===2||!valid(s,i))break;sets.push(s);if(s[0]>s[1])a++;else b++;}
+    return {sets,a,b,done:a===2||b===2};
+  }
+  const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]/g,'');
+  function fromMatch(m,opp){
+    if(m.date!=='2026-12-03')return null;const a=normalize(m.opponent),b=normalize(opp);
+    if(!a||!b||!(a.includes(b)||b.includes(a)))return null;
+    const sets=(m.sets||[]).filter(s=>s.winner).map(s=>[s.home,s.away]);return sets.length?sets:null;
+  }
+  function standings(p,res){
+    const rows=pools[p].map((name,i)=>({name,i,w:0,l:0,sw:0,sl:0,pf:0,pa:0}));let played=0;
+    const head={};
+    for(const g of games(p)){const r=result(res[g.key]);if(!r.done)continue;played++;const A=rows[g.a],B=rows[g.b];A.sw+=r.a;A.sl+=r.b;B.sw+=r.b;B.sl+=r.a;if(r.a>r.b){A.w++;B.l++;head[`${g.a}:${g.b}`]=1;}else{B.w++;A.l++;head[`${g.b}:${g.a}`]=1;}for(const [x,y] of r.sets){A.pf+=x;A.pa+=y;B.pf+=y;B.pa+=x;}}
+    const ratio=(a,b)=>b?a/b:a?Infinity:0;
+    rows.sort((a,b)=>b.w-a.w||ratio(b.sw,b.sl)-ratio(a.sw,a.sl)||ratio(b.pf,b.pa)-ratio(a.pf,a.pa)||a.i-b.i);
+    for(let i=0;i<rows.length;){let j=i+1;while(j<rows.length&&rows[j].w===rows[i].w)j++;if(j-i===2&&head[`${rows[i+1].i}:${rows[i].i}`]){[rows[i],rows[i+1]]=[rows[i+1],rows[i]];}i=j;}
+    return {rows,played};
+  }
+  const playoffs=[['Fri Dec 4','2026-12-04',[['9:00 AM','G1'],['10:15 AM','G2'],['11:30 AM','G3'],['12:45 PM','G4'],['2:00 PM','Quarterfinal 1'],['3:15 PM','Quarterfinal 2'],['4:30 PM','Quarterfinal 3'],['5:45 PM','Quarterfinal 4']]],['Sat Dec 5','2026-12-05',[['10:00 AM','Semifinal 1'],['11:15 AM','Semifinal 2'],['12:45 PM','Bronze medal'],['2:15 PM','Championship final']]]];
+  return {pools,games,result,fromMatch,standings,playoffs};
+})();
